@@ -1,0 +1,19 @@
+
+services:
+  frontend:
+    image: ghcr.io/taysa-tech/nu3go-frontend:latest
+    container_name: nu3go-frontend
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    env_file:
+      - .env
+
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+
+    init: true
