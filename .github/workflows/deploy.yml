@@ -43,7 +43,7 @@ jobs:
           context: .
           push: true
           build-args: |
-            NEXT_PUBLIC_BACKEND_URL=${{ vars.NEXT_PUBLIC_BACKEND_URL }}
+            NEXT_PUBLIC_BACKEND_URL=https://api.nu3go.lk
           tags: |
             ghcr.io/taysa-tech/nu3go-frontend:latest
           cache-from: type=gha
