@@ -3,9 +3,9 @@
  * All backend routes (including auth) live under the /api/v1 base path.
  */
 const _rawBackendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-// if (!_rawBackendUrl && process.env.NODE_ENV === "production") {
-//   throw new Error("NEXT_PUBLIC_BACKEND_URL is required in production.");
-// }
+if (!_rawBackendUrl && process.env.NODE_ENV === "production") {
+  throw new Error("NEXT_PUBLIC_BACKEND_URL is required in production.");
+}
 export const BACKEND_BASE = (_rawBackendUrl || "http://localhost:3001").replace(
   /\/+$/,
   "",
