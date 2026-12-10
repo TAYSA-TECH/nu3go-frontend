@@ -33,6 +33,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
+import { calculateProfileCompletion } from "@/utils/profile-completion";
 import {
   locationService,
   type LocationItem,
@@ -237,11 +238,22 @@ export function SubscribeModal({
     return formatYMD(tomorrow);
   }, []);
 
-  // 6 Criteria Profile Fulfillment Checklist
+  // 5 Criteria Profile Fulfillment Checklist (email comes from registration)
+  const profileCompletion = useMemo(
+    () =>
+      calculateProfileCompletion({
+        firstName: profFirstName,
+        lastName: profLastName,
+        phone: profPhone,
+        address: profAddress,
+        city: profCity,
+      }),
+    [profFirstName, profLastName, profPhone, profAddress, profCity],
+  );
+
   const profileChecklist = useMemo(() => {
     const fName = profFirstName.trim();
     const lName = profLastName.trim();
-    const email = user?.email || "";
     const ph = profPhone.trim();
     const addr = profAddress.trim();
     const ct = profCity.trim();
@@ -252,7 +264,7 @@ export function SubscribeModal({
         label: "First Name",
         category: "Identity",
         value: fName,
-        isComplete: fName.length > 0,
+        isComplete: profileCompletion.checks.firstName,
         icon: User,
         hint: "Recipient first name",
       },
@@ -261,26 +273,16 @@ export function SubscribeModal({
         label: "Last Name",
         category: "Identity",
         value: lName,
-        isComplete: lName.length > 0,
+        isComplete: profileCompletion.checks.lastName,
         icon: User,
         hint: "Family surname",
-      },
-      {
-        id: "email",
-        label: "Email Address",
-        category: "Account",
-        value: email,
-        isComplete: Boolean(email && email.includes("@")),
-        icon: Mail,
-        hint: "Account login (locked)",
-        locked: true,
       },
       {
         id: "phone",
         label: "Phone Number",
         category: "Contact",
         value: ph,
-        isComplete: ph.length >= 7,
+        isComplete: profileCompletion.checks.phone,
         icon: Phone,
         hint: "Driver drop-off SMS (7+ digits)",
       },
@@ -289,7 +291,7 @@ export function SubscribeModal({
         label: "Street Address",
         category: "Delivery",
         value: addr,
-        isComplete: addr.length >= 3,
+        isComplete: profileCompletion.checks.address,
         icon: MapPin,
         hint: "Morning delivery drop-off",
       },
@@ -298,34 +300,32 @@ export function SubscribeModal({
         label: "City / Region",
         category: "Delivery",
         value: ct,
-        isComplete: ct.length >= 2,
+        isComplete: profileCompletion.checks.city,
         icon: Building2,
         hint: "Delivery zone / city",
       },
     ];
-  }, [profFirstName, profLastName, user?.email, profPhone, profAddress, profCity]);
+  }, [profFirstName, profLastName, profPhone, profAddress, profCity, profileCompletion]);
 
-  const completedProfileCount = profileChecklist.filter((c) => c.isComplete).length;
-  const profileCompletionPercentage = Math.round((completedProfileCount / profileChecklist.length) * 100);
-  const isProfile100Percent = completedProfileCount === profileChecklist.length;
+  const completedProfileCount = profileCompletion.completed;
+  const profileCompletionPercentage = profileCompletion.percentage;
+  const isProfile100Percent = profileCompletion.isComplete;
 
-  // Helper to evaluate 100% fulfillment strictly
+  // Helper to evaluate 100% fulfillment strictly (without email)
   const checkProfileFulfillment = (
     fName: string,
     lName: string,
     ph: string,
     addr: string,
-    ct: string,
-    email?: string
+    ct: string
   ): boolean => {
-    return (
-      Boolean(fName.trim()) &&
-      Boolean(lName.trim()) &&
-      Boolean(email && email.includes("@")) &&
-      Boolean(ph.trim().length >= 7) &&
-      Boolean(addr.trim().length >= 3) &&
-      Boolean(ct.trim().length >= 2)
-    );
+    return calculateProfileCompletion({
+      firstName: fName,
+      lastName: lName,
+      phone: ph,
+      address: addr,
+      city: ct,
+    }).isComplete;
   };
 
   // Load profile, locations, and zones whenever modal opens
@@ -363,8 +363,8 @@ export function SubscribeModal({
         setProfAddress(addr);
         setProfCity(ct);
 
-        // Check if profile fulfills 100% of registration details
-        const isFulfill100 = checkProfileFulfillment(fName, lName, ph, addr, ct, user?.email);
+        // Check if profile fulfills 100% of profile details
+        const isFulfill100 = checkProfileFulfillment(fName, lName, ph, addr, ct);
 
         // 2. Fetch locations and delivery zones
         let locations: LocationItem[] = [];
@@ -943,8 +943,7 @@ export function SubscribeModal({
       profLastName,
       profPhone,
       profAddress,
-      profCity,
-      user?.email
+      profCity
     );
     if (!isProfileComplete) {
       setErrorMessage("100% profile fulfillment is required before subscribing. Please fulfill your profile.");
@@ -982,8 +981,7 @@ export function SubscribeModal({
       profLastName,
       profPhone,
       profAddress,
-      profCity,
-      user?.email
+      profCity
     );
     if (!isProfileComplete) {
       setErrorMessage("100% profile fulfillment is required before subscribing. Please fulfill your profile.");
@@ -1241,7 +1239,7 @@ export function SubscribeModal({
                     100% Registration Profile Needed to Subscribe
                   </h4>
                   <p className="text-xs text-slate-600 font-normal leading-relaxed mt-0.5">
-                    Before subscribing to your meal plan, all 6 registration profile details must be completed for daily chef morning preparation, rider delivery dispatch, and billing receipts.
+                    Before subscribing to your meal plan, all {profileChecklist.length} profile details must be completed for daily chef morning preparation, rider delivery dispatch, and billing receipts.
                   </p>
                 </div>
 
@@ -1257,7 +1255,7 @@ export function SubscribeModal({
                       {profileCompletionPercentage}%
                     </span>
                     <span className="text-[9px] font-bold text-slate-400 uppercase font-oswald mt-1">
-                      {completedProfileCount}/6 Items
+                      {completedProfileCount}/{profileChecklist.length} Items
                     </span>
                   </div>
                 </div>
@@ -1278,7 +1276,7 @@ export function SubscribeModal({
                 </div>
               </div>
 
-              {/* 6 Criteria Status Chips */}
+              {/* 5 Criteria Status Chips */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
                 {profileChecklist.map((item) => (
                   <div

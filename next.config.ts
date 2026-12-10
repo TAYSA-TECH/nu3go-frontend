@@ -3,11 +3,13 @@ import type { NextConfig } from "next";
 const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
 let backendHostname = "";
 let backendProtocol: "http" | "https" = "http";
+let backendOrigin = "";
 if (backendUrl) {
   try {
     const parsed = new URL(backendUrl);
     backendHostname = parsed.hostname;
     backendProtocol = (parsed.protocol.replace(":", "") as "http" | "https") || "http";
+    backendOrigin = parsed.origin;
   } catch {
     // invalid URL — skip backend image pattern
   }
@@ -38,7 +40,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: blob: https: http:",
               "font-src 'self' https://fonts.gstatic.com",
-              "connect-src 'self' https://accounts.google.com",
+              `connect-src 'self' https://accounts.google.com${backendOrigin ? ` ${backendOrigin}` : ""}`,
               "frame-src https://accounts.google.com",
             ].join("; "),
           },
