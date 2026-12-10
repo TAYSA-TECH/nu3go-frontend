@@ -27,6 +27,7 @@ import {
 import { SubscriptionCalendarView } from "@/components/dashboard/subscription-calendar-modal";
 import { SubscriptionCalendar } from "@/components/dashboard/subscription-calendar";
 import { userService, type BillingProfileRes } from "@/services/api/user.service";
+import { calculateProfileCompletion } from "@/utils/profile-completion";
 
 export default function CustomerDashboardPage() {
   const { user } = useAuthStore();
@@ -330,6 +331,17 @@ export default function CustomerDashboardPage() {
     };
   })();
 
+  const profileIncompletePercent =
+    billingProfile && !billingProfile.profile_complete
+      ? calculateProfileCompletion({
+          firstName: billingProfile.first_name,
+          lastName: billingProfile.last_name,
+          phone: billingProfile.phone,
+          address: billingProfile.address,
+          city: billingProfile.city,
+        }).percentage
+      : null;
+
   if (isMobile === null) {
     return <div className="h-64 animate-pulse rounded-3xl bg-slate-200/60" aria-busy="true" />;
   }
@@ -380,20 +392,6 @@ export default function CustomerDashboardPage() {
         </div>
       );
     }
-
-    const profileIncompletePercent =
-      billingProfile && !billingProfile.profile_complete
-        ? Math.round(
-            ([
-              Boolean(billingProfile.first_name?.trim()),
-              Boolean(billingProfile.last_name?.trim()),
-              Boolean(user?.email?.trim()),
-              Boolean(billingProfile.phone?.trim() && billingProfile.phone.trim().length >= 7),
-              Boolean(billingProfile.address?.trim() && billingProfile.address.trim().length >= 3),
-              Boolean(billingProfile.city?.trim() && billingProfile.city.trim().length >= 2),
-            ].filter(Boolean).length / 6) * 100
-          )
-        : null;
 
     return (
       <DashboardMobileView
@@ -474,16 +472,7 @@ export default function CustomerDashboardPage() {
                   Action Required: Registration Details Incomplete
                 </p>
                 <span className="px-2 py-0.5 rounded-full bg-amber-600/20 text-amber-900 font-oswald text-[10px] font-bold">
-                  {Math.round(
-                    ([
-                      Boolean(billingProfile.first_name?.trim()),
-                      Boolean(billingProfile.last_name?.trim()),
-                      Boolean(user?.email?.trim()),
-                      Boolean(billingProfile.phone?.trim() && billingProfile.phone.trim().length >= 7),
-                      Boolean(billingProfile.address?.trim() && billingProfile.address.trim().length >= 3),
-                      Boolean(billingProfile.city?.trim() && billingProfile.city.trim().length >= 2),
-                    ].filter(Boolean).length / 6) * 100
-                  )}% Complete
+                  {profileIncompletePercent}% Complete
                 </span>
               </div>
               <p className="text-xs text-amber-800/90 font-medium mt-0.5">

@@ -6,6 +6,7 @@ import { userService, type BillingProfileRes } from "@/services/api/user.service
 import { toast } from "@/lib/toast";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { ProfileMobileView, type ProfileValues } from "@/components/profile/profile-mobile-view";
+import { calculateProfileCompletion } from "@/utils/profile-completion";
 import {
   User,
   Mail,
@@ -172,74 +173,67 @@ export default function UserProfilePage() {
 
   const displayName = firstName || lastName ? `${firstName} ${lastName}`.trim() : (user?.email ? user.email.split("@")[0] : "Customer");
 
-  // ─── 6 Registration Detail Completion Criteria ───
+  // ─── 5 Profile Detail Completion Criteria (email comes from registration) ───
+  const profileCompletion = calculateProfileCompletion({
+    firstName,
+    lastName,
+    phone,
+    address,
+    city,
+  });
+
   const checklistItems = [
     {
       id: "first_name",
       label: "First Name",
       category: "Identity",
       value: firstName.trim(),
-      isComplete: firstName.trim().length > 0,
+      isComplete: profileCompletion.checks.firstName,
       icon: User,
       hint: "Recipient first name",
-      locked: false,
     },
     {
       id: "last_name",
       label: "Last Name",
       category: "Identity",
       value: lastName.trim(),
-      isComplete: lastName.trim().length > 0,
+      isComplete: profileCompletion.checks.lastName,
       icon: User,
       hint: "Family surname",
-      locked: false,
-    },
-    {
-      id: "email",
-      label: "Email Address",
-      category: "Account",
-      value: user?.email || "",
-      isComplete: Boolean(user?.email && user.email.includes("@")),
-      icon: Mail,
-      hint: "Verified account login",
-      locked: true,
     },
     {
       id: "phone",
       label: "Phone Number",
       category: "Contact",
       value: phone.trim(),
-      isComplete: phone.trim().length >= 7,
+      isComplete: profileCompletion.checks.phone,
       icon: Phone,
       hint: "Driver drop-off SMS",
-      locked: false,
     },
     {
       id: "address",
       label: "Street Address",
       category: "Delivery",
       value: address.trim(),
-      isComplete: address.trim().length >= 3,
+      isComplete: profileCompletion.checks.address,
       icon: MapPin,
       hint: "Delivery morning drop-off",
-      locked: false,
     },
     {
       id: "city",
       label: "City / Region",
       category: "Delivery",
       value: city.trim(),
-      isComplete: city.trim().length >= 2,
+      isComplete: profileCompletion.checks.city,
       icon: Building2,
       hint: "Zoning & dispatch hub",
-      locked: false,
     },
   ];
 
-  const completedCount = checklistItems.filter((i) => i.isComplete).length;
-  const totalCount = checklistItems.length;
-  const completionPercentage = Math.round((completedCount / totalCount) * 100);
-  const firstIncompleteField = checklistItems.find((i) => !i.isComplete && !i.locked);
+  const completedCount = profileCompletion.completed;
+  const totalCount = profileCompletion.total;
+  const completionPercentage = profileCompletion.percentage;
+  const firstIncompleteField = checklistItems.find((i) => !i.isComplete);
 
   const handleFocusField = (id: string) => {
     const el = document.getElementById(id);
@@ -368,7 +362,7 @@ export default function UserProfilePage() {
                 {completionPercentage === 100 ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[#36D068] border border-[#36D068]/40 text-[10px] font-bold uppercase tracking-wider font-oswald flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>All Details Registered (6/6)</span>
+                    <span>All Details Registered ({completedCount}/{totalCount})</span>
                   </span>
                 ) : completionPercentage >= 50 ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-bold uppercase tracking-wider font-oswald flex items-center gap-1.5">
@@ -427,19 +421,18 @@ export default function UserProfilePage() {
           </div>
         </div>
 
-        {/* 6 Registration Detail Checklist Cards */}
-        <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+        {/* 5 Profile Detail Checklist Cards */}
+        <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-1">
           {checklistItems.map((item) => (
             <button
               key={item.id}
               type="button"
-              disabled={item.locked}
               onClick={() => handleFocusField(item.id)}
-              className={`p-3 rounded-2xl text-left transition-all border flex flex-col justify-between group cursor-pointer ${
+              className={`p-3 rounded-2xl text-left transition-all border flex flex-col justify-between group cursor-pointer hover:scale-[1.02] active:scale-[0.98] ${
                 item.isComplete
                   ? "bg-white/10 hover:bg-white/15 border-white/15 text-white shadow-2xs"
                   : "bg-amber-950/35 hover:bg-amber-950/55 border-amber-500/40 text-amber-100 shadow-2xs"
-              } ${item.locked ? "cursor-default opacity-85" : "hover:scale-[1.02] active:scale-[0.98]"}`}
+              }`}
             >
               <div className="flex items-center justify-between mb-2">
                 <div
@@ -451,12 +444,7 @@ export default function UserProfilePage() {
                 >
                   <item.icon className="w-3.5 h-3.5" />
                 </div>
-                {item.locked ? (
-                  <span className="text-[9px] font-bold text-slate-300 font-oswald flex items-center gap-1 bg-white/10 px-1.5 py-0.5 rounded-full border border-white/20">
-                    <Lock className="w-2.5 h-2.5 text-slate-300" />
-                    LOCKED
-                  </span>
-                ) : item.isComplete ? (
+                {item.isComplete ? (
                   <span className="text-[9px] font-bold text-[#36D068] font-oswald flex items-center gap-0.5 bg-[#36D068]/20 px-1.5 py-0.5 rounded-full">
                     <Check className="w-2.5 h-2.5" />
                     DONE
@@ -521,7 +509,7 @@ export default function UserProfilePage() {
               ) : (
                 <span className="font-oswald text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
                   <AlertCircle className="w-3 h-3 text-amber-600" />
-                  <span>{completionPercentage}% Complete ({completedCount}/6 details)</span>
+                  <span>{completionPercentage}% Complete ({completedCount}/{totalCount} details)</span>
                 </span>
               )}
             </div>
