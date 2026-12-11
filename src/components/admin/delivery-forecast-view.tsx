@@ -133,9 +133,6 @@ export function DeliveryForecastView({
               <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" />
               Kitchen & Dispatch Demand Forecast
             </span>
-            <span className="text-xs text-slate-400 font-mono hidden sm:inline">
-              /api/v1/analytics/deliveries/forecast
-            </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             Upcoming Delivery & Kitchen Forecast

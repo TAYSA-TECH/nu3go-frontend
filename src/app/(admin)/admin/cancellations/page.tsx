@@ -198,9 +198,6 @@ export default function AdminCancellationsPage() {
               <CalendarX className="w-3.5 h-3.5" />
               Meal Cancellations Hub
             </span>
-            <span className="text-slate-500 text-xs font-medium">
-              API: /api/v1/meal-cancellations
-            </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Meal Cancellations & Skips
@@ -428,7 +425,7 @@ export default function AdminCancellationsPage() {
                       No meal cancellations found
                     </span>
                     <span className="text-xs text-slate-400 block mt-1">
-                      Customer cancellation requests submitted via /api/v1/meal-cancellations will appear here.
+                      Customer cancellation requests will appear here.
                     </span>
                   </td>
                 </tr>

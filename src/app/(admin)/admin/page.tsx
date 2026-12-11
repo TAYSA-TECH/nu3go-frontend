@@ -11,6 +11,12 @@ import {
   mealCancellationService,
   type MealCancellationRes,
 } from "@/services/api/meal-cancellation.service";
+import {
+  analyticsService,
+  type AnalyticsStatCard,
+  type CustomerSummaryRes,
+  type SalesSummaryRes,
+} from "@/services/api/analytics.service";
 import { formatUserFriendlyError } from "@/utils/response-handler";
 import {
   Users,
@@ -18,6 +24,8 @@ import {
   ShoppingBag,
   TrendingUp,
   ArrowUpRight,
+  ArrowDownRight,
+  Minus,
   RefreshCw,
   AlertCircle,
   UserCheck,
@@ -60,34 +68,72 @@ function formatDate(dateStr?: string): string {
   }
 }
 
+function formatYMD(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getStatChange(card?: AnalyticsStatCard): {
+  label: string;
+  trend: "up" | "down" | "flat";
+} {
+  const pct = card?.change_pct;
+  if (pct === undefined || pct === null || isNaN(pct) || pct === 0) {
+    return { label: "0%", trend: "flat" };
+  }
+  if (pct > 0 || card?.trend === "up") {
+    return { label: `+${pct.toFixed(1)}%`, trend: "up" };
+  }
+  return { label: `${pct.toFixed(1)}%`, trend: "down" };
+}
+
 export default function AdminDashboardPage() {
   const { user } = useAuthStore();
   const [recentUsers, setRecentUsers] = useState<AdminUserItem[]>([]);
-  const [totalUsersCount, setTotalUsersCount] = useState<number | null>(null);
+  const [totalUsersCount, setTotalUsersCount] = useState<number>(0);
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [usersError, setUsersError] = useState<string | null>(null);
 
   // Meal Cancellations
   const [recentCancellations, setRecentCancellations] = useState<MealCancellationRes[]>([]);
-  const [totalCancellationsCount, setTotalCancellationsCount] = useState<number | null>(null);
+  const [totalCancellationsCount, setTotalCancellationsCount] = useState<number>(0);
   const [isLoadingCancellations, setIsLoadingCancellations] = useState(true);
+
+  // Analytics KPI metrics
+  const [customerSummary, setCustomerSummary] = useState<CustomerSummaryRes | null>(null);
+  const [salesSummary, setSalesSummary] = useState<SalesSummaryRes | null>(null);
+  const [engagementActiveSubs, setEngagementActiveSubs] = useState<number>(0);
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(true);
 
   const fetchDashboardData = useCallback(async () => {
     setIsLoadingUsers(true);
     setIsLoadingCancellations(true);
+    setIsLoadingAnalytics(true);
     setUsersError(null);
 
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const rangeParams = { from: formatYMD(monthStart), to: formatYMD(now) };
+
     try {
-      const [usersSettled, cancelSettled] = await Promise.allSettled([
-        adminService.getUsers({ page: 1, limit: 5 }),
-        mealCancellationService.getAllCancellations({ page: 1, limit: 5 }),
-      ]);
+      const [usersSettled, cancelSettled, custSummarySettled, engagementSettled, salesSettled] =
+        await Promise.allSettled([
+          adminService.getUsers({ page: 1, limit: 5 }),
+          mealCancellationService.getAllCancellations({ page: 1, limit: 5 }),
+          analyticsService.getCustomerSummary(rangeParams),
+          analyticsService.getCustomerEngagement(rangeParams),
+          analyticsService.getSalesSummary(rangeParams),
+        ]);
 
       if (usersSettled.status === "fulfilled") {
-        setRecentUsers(usersSettled.value.users);
-        setTotalUsersCount(usersSettled.value.pagination.total_rows);
+        setRecentUsers(usersSettled.value.users || []);
+        setTotalUsersCount(usersSettled.value.pagination?.total_rows ?? 0);
       } else {
         console.error("[AdminDashboardPage] Error loading customers:", usersSettled.reason);
+        setRecentUsers([]);
+        setTotalUsersCount(0);
         setUsersError(
           formatUserFriendlyError(usersSettled.reason, {
             fallback: "Failed to load recent customer registrations.",
@@ -97,13 +143,40 @@ export default function AdminDashboardPage() {
 
       if (cancelSettled.status === "fulfilled") {
         setRecentCancellations(cancelSettled.value.data || []);
-        setTotalCancellationsCount(cancelSettled.value.pagination?.total ?? (cancelSettled.value.data?.length || 0));
+        setTotalCancellationsCount(
+          cancelSettled.value.pagination?.total ?? (cancelSettled.value.data?.length || 0)
+        );
       } else {
         console.error("[AdminDashboardPage] Error loading cancellations:", cancelSettled.reason);
+        setRecentCancellations([]);
+        setTotalCancellationsCount(0);
+      }
+
+      if (custSummarySettled.status === "fulfilled") {
+        setCustomerSummary(custSummarySettled.value);
+      } else {
+        setCustomerSummary(null);
+      }
+
+      if (engagementSettled.status === "fulfilled" && engagementSettled.value?.by_plan_type) {
+        const subsSum = engagementSettled.value.by_plan_type.reduce(
+          (acc, item) => acc + (item.active_subscriptions || 0),
+          0
+        );
+        setEngagementActiveSubs(subsSum);
+      } else {
+        setEngagementActiveSubs(0);
+      }
+
+      if (salesSettled.status === "fulfilled") {
+        setSalesSummary(salesSettled.value);
+      } else {
+        setSalesSummary(null);
       }
     } finally {
       setIsLoadingUsers(false);
       setIsLoadingCancellations(false);
+      setIsLoadingAnalytics(false);
     }
   }, []);
 
@@ -111,26 +184,43 @@ export default function AdminDashboardPage() {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
+  const activeSubsValue =
+    customerSummary?.active_subscribers?.value ?? engagementActiveSubs ?? 0;
+  const monthlyRevenueValue = salesSummary?.net_revenue?.value ?? 0;
+  const revenueCurrency = salesSummary?.currency || "LKR";
+  const totalOrdersValue = salesSummary?.paid_invoices?.value ?? 0;
+
+  const customersChange = getStatChange(customerSummary?.total_customers);
+  const subsChange = getStatChange(customerSummary?.active_subscribers);
+  const revenueChange = getStatChange(salesSummary?.net_revenue);
+  const ordersChange = getStatChange(salesSummary?.paid_invoices);
+
   const stats = [
     {
       title: "Total Customers",
-      value: totalUsersCount !== null ? totalUsersCount.toLocaleString() : "...",
-      change: "+12.5%",
+      value: isLoadingUsers && isLoadingAnalytics
+        ? "..."
+        : (totalUsersCount || customerSummary?.total_customers?.value || 0).toLocaleString(),
+      change: customersChange.label,
+      trend: customersChange.trend,
       icon: Users,
       color: "bg-blue-50 text-blue-600 border-blue-100",
       href: "/admin/users",
     },
     {
       title: "Active Subscriptions",
-      value: "482",
-      change: "+8.2%",
+      value: isLoadingAnalytics ? "..." : activeSubsValue.toLocaleString(),
+      change: subsChange.label,
+      trend: subsChange.trend,
       icon: UtensilsCrossed,
       color: "bg-[#36D068]/10 text-[#36D068] border-[#36D068]/20",
+      href: "/admin/users/engagement",
     },
     {
       title: "Meal Cancellations",
-      value: totalCancellationsCount !== null ? totalCancellationsCount.toLocaleString() : "...",
+      value: isLoadingCancellations ? "..." : totalCancellationsCount.toLocaleString(),
       change: "Customer skips",
+      trend: "flat" as const,
       icon: CalendarX,
       color: "bg-rose-50 text-rose-600 border-rose-100",
       href: "/admin/cancellations",
@@ -138,17 +228,26 @@ export default function AdminDashboardPage() {
     },
     {
       title: "Monthly Revenue",
-      value: "$24,850",
-      change: "+15.3%",
+      value: isLoadingAnalytics
+        ? "..."
+        : `${revenueCurrency} ${monthlyRevenueValue.toLocaleString(undefined, {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+          })}`,
+      change: revenueChange.label,
+      trend: revenueChange.trend,
       icon: TrendingUp,
       color: "bg-purple-50 text-purple-600 border-purple-100",
+      href: "/admin/sales",
     },
     {
       title: "Total Orders",
-      value: "3,190",
-      change: "+5.7%",
+      value: isLoadingAnalytics ? "..." : totalOrdersValue.toLocaleString(),
+      change: ordersChange.label,
+      trend: ordersChange.trend,
       icon: ShoppingBag,
       color: "bg-amber-50 text-amber-600 border-amber-100",
+      href: "/admin/sales",
     },
   ];
 
@@ -180,7 +279,7 @@ export default function AdminDashboardPage() {
             className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all cursor-pointer shadow-2xs"
             title="Refresh Data"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoadingUsers || isLoadingCancellations ? "animate-spin text-[#36D068]" : ""}`} />
+            <RefreshCw className={`w-4 h-4 ${isLoadingUsers || isLoadingCancellations || isLoadingAnalytics ? "animate-spin text-[#36D068]" : ""}`} />
           </button>
         </div>
       </div>
@@ -203,8 +302,22 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <span className="text-2xl sm:text-3xl font-bold text-slate-900 block font-oswald tracking-tight">{stat.value}</span>
-                <span className="text-xs text-[#36D068] font-semibold flex items-center gap-1 mt-1">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                <span
+                  className={`text-xs font-semibold flex items-center gap-1 mt-1 ${
+                    stat.trend === "up"
+                      ? "text-[#36D068]"
+                      : stat.trend === "down"
+                      ? "text-rose-600"
+                      : "text-slate-500"
+                  }`}
+                >
+                  {stat.trend === "up" ? (
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  ) : stat.trend === "down" ? (
+                    <ArrowDownRight className="w-3.5 h-3.5" />
+                  ) : (
+                    <Minus className="w-3.5 h-3.5" />
+                  )}
                   {stat.change}
                 </span>
               </div>
@@ -232,7 +345,7 @@ export default function AdminDashboardPage() {
               <h2 className="text-lg font-bold text-slate-900">Recent Meal Cancellations</h2>
             </div>
             <p className="text-xs text-slate-500">
-              Customer meal delivery skips recorded via GET /api/v1/meal-cancellations
+              Customer meal delivery skips and cancellation requests
             </p>
           </div>
           <Link

@@ -1451,7 +1451,7 @@ export function SubscribeModal({
                 {isSavingProfile ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin text-[#36D068]" />
-                    <span>Saving Profile via /api/v1/me/profile...</span>
+                    <span>Saving Profile...</span>
                   </>
                 ) : (
                   <>

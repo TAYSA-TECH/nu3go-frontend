@@ -213,9 +213,6 @@ export function DeliveryOverviewSummary({
               <span className="w-1.5 h-1.5 rounded-full bg-[#36D068] animate-pulse" />
               Live Delivery Analytics
             </span>
-            <span className="text-xs text-slate-400 font-mono hidden sm:inline">
-              /api/v1/analytics/deliveries/summary
-            </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             Delivery Operations & KPI Overview
