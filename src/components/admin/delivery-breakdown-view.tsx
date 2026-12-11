@@ -283,10 +283,6 @@ export function DeliveryBreakdownView({ onSwitchToDeliveriesTab }: DeliveryBreak
               <strong className="text-slate-800 font-semibold">{formatDateDisplay(data?.to || toDate)}</strong>
             </span>
           </div>
-
-          <div className="text-xs text-slate-400">
-            Endpoint: <code className="font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">/api/v1/analytics/deliveries/breakdown</code>
-          </div>
         </div>
       </div>
 

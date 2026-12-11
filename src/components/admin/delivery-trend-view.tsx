@@ -259,10 +259,6 @@ export function DeliveryTrendView({ onSwitchToDeliveriesTab }: DeliveryTrendView
               </strong>
             </span>
           </div>
-
-          <div className="text-xs text-slate-400">
-            Endpoint: <code className="font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">/api/v1/analytics/deliveries/trend</code>
-          </div>
         </div>
       </div>
 
